@@ -416,30 +416,34 @@
 
     // 統一彈窗函數（你喜歡的樣式）
     function openModal({ title = '', content = '', onConfirm = () => {}, confirmText = '確認', cancelText = '取消' }) {
-      const modal = document.createElement('div');
-      modal.className = 'modal';
-      modal.innerHTML = `
-        <div class="modal-title">${title}</div>
-        <div class="modal-content">${content}</div>
-        <div class="modal-actions">
-          <button class="btn btn-ghost" id="modalCancel">${cancelText}</button>
-          <button class="btn btn-primary" id="modalConfirm">${confirmText}</button>
-        </div>
-      `;
+  // 如果已有 modal，先移除
+  const existing = document.querySelector('.modal');
+  if (existing) document.body.removeChild(existing);
 
-      document.body.appendChild(modal);
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.innerHTML = `
+    <div class="modal-title">${title}</div>
+    <div class="modal-content">${content}</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modalCancel">${cancelText}</button>
+      <button class="btn btn-primary" id="modalConfirm">${confirmText}</button>
+    </div>
+  `;
+  document.body.appendChild(modal);
 
-      modal.querySelector('#modalCancel').onclick = () => document.body.removeChild(modal);
-      modal.querySelector('#modalConfirm').onclick = () => {
-        onConfirm();
-        document.body.removeChild(modal);
-      };
+  modal.querySelector('#modalCancel').onclick = () => document.body.removeChild(modal);
+  modal.querySelector('#modalConfirm').onclick = () => {
+    onConfirm();
+    document.body.removeChild(modal);
+  };
 
-      // 點擊背景關閉
-      modal.addEventListener('click', e => {
-        if (e.target === modal) document.body.removeChild(modal);
-      });
-    }
+  // 點擊背景關閉
+  modal.addEventListener('click', e => {
+    if (e.target === modal) document.body.removeChild(modal);
+  });
+}
+
 
     // 新增事件
     document.getElementById('addIncident').addEventListener('click', () => {
@@ -928,4 +932,5 @@
     render();
   </script>
 </body>
+
 </html>
