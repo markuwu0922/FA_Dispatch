@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>急救調派系統 | First-Aid Dispatch System</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --panel: #171b22;
+      --text: #f4f6f8;
+      --muted: #b7c0cc;
+      --accent: #4da3ff;
+      --danger: #ff6b6b;
+      --success: #4caf50;
+      --border: #2a2f39;
+      --focus: #ffd54f;
+      --shadow: rgba(0,0,0,0.35);
+      --completed-bg: #1e2128;
+      --completed-text: #6c757d;
+      --completed-border: #343a46;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    [data-theme="light"] {
+      --bg: #f7f9fc;
+      --panel: #ffffff;
+      --text: #0e1726;
+      --muted: #4f5b6b;
+      --accent: #185adb;
+      --danger: #d73a49;
+      --success: #178a2d;
+      --border: #e4e9f2;
+      --focus: #ffb100;
+      --shadow: rgba(0,0,0,0.12);
+      --completed-bg: #e9ecef;
+      --completed-text: #6c757d;
+      --completed-border: #ced4da;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; line-height: 1.5; }
+
+    header {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+      padding: 14px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 50; box-shadow: 0 6px 16px var(--shadow);
+      transition: var(--transition);
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .container { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; padding: 16px; }
+    @media (max-width: 1200px) { .container { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 800px) { .container { grid-template-columns: 1fr; } }
+
+    button, .btn {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; font-weight: 600;
+      transition: var(--transition);
+    }
+    button:hover, .btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 20px var(--shadow); }
+    button:active, .btn:active { transform: translateY(0) scale(0.98); }
+    .btn-primary { background: var(--accent); border: none; color: #fff; }
+    .btn-danger { background: var(--danger); border: none; color: #fff; }
+    .btn-success { background: var(--success); border: none; color: #fff; }
+    .btn-ghost { background: transparent; border-color: var(--border); }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 8px; border-radius: 999px; background: var(--panel);
+      border: 1px solid var(--border); font-size: 12px; color: var(--muted);
+      transition: var(--transition);
+    }
+    .chip.team-a { background: rgba(77,163,255,0.2); border-color: #4da3ff; color: #4da3ff; }
+    .chip.team-b { background: rgba(255,107,107,0.2); border-color: #ff6b6b; color: #ff6b6b; }
+    .chip.team-c { background: rgba(80,200,120,0.2); border-color: #4caf50; color: #4caf50; }
+
+    input, select { 
+      width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--border); 
+      padding: 10px 12px; border-radius: 10px; transition: var(--transition);
+    }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(77,163,255,0.2); }
+
+    .section { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 24px var(--shadow); overflow: hidden; transition: var(--transition); }
+    .section-title { font-weight: 700; font-size: 16px; }
+    .section-body { padding: 12px; }
+
+    .list { display: grid; gap: 16px; animation: fadeIn 0.5s ease-out; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border);
+      border-radius: 12px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));
+      position: relative; opacity: 0; animation: cardFadeIn 0.4s ease-out forwards;
+      transition: var(--transition), opacity 0.4s;
+    }
+    @keyframes cardFadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card.completed { opacity: 0.7; background: var(--completed-bg); border-color: var(--completed-border); }
+    .card.completed strong { text-decoration: line-through; color: var(--completed-text); }
+
+    .drag-handle {
+      position: absolute; left: 10px; top: 10px; width: 18px; height: 18px;
+      border: 1px dashed var(--border); border-radius: 6px; display: grid; place-items: center;
+      font-size: 12px; cursor: grab; background: transparent; color: var(--muted);
+      transition: var(--transition);
+    }
+    .drag-handle:active { cursor: grabbing; }
+
+    .card-header { display: flex; justify-content: space-between; gap: 8px; padding-left: 28px; align-items: center; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; }
+    .assignments { display: grid; gap: 10px; margin-top: 6px; border-top: 1px dashed var(--border); padding-top: 10px; }
+    .assignment-item { 
+      padding: 10px; border: 1px solid var(--border); border-radius: 8px; 
+      background: rgba(77,163,255,0.08); 
+      animation: fadeIn 0.4s ease-out;
+      transition: var(--transition);
+    }
+    .team-header { font-weight: bold; color: var(--accent); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .member-list { display: grid; gap: 6px; margin-top: 6px; }
+
+    .empty { color: var(--muted); padding: 8px; border: 1px dashed var(--border); border-radius: 10px; text-align: center; }
+
+    /* 指派面板中的人員列表 - 複選框對齊 */
+    .assign-staff-list { 
+      display: grid; gap: 10px; margin-top: 12px; max-height: 300px; overflow-y: auto; 
+      transition: max-height 0.4s ease, opacity 0.4s ease;
+    }
+    .assign-staff-row {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 10px;
+      align-items: center;
+      animation: fadeIn 0.3s ease-out;
+    }
+    .assign-staff-row input[type="checkbox"] { justify-self: start; }
+
+    /* 單選按鈕樣式（資歷） */
+    .radio-group {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .radio-group label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: var(--transition);
+    }
+    .radio-group input[type="radio"]:checked + label {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      transform: scale(1.05);
+    }
+    .radio-group input[type="radio"] { display: none; }
+
+    /* 統一彈窗樣式（你喜歡的版本） */
+    .modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.95);
+      background: var(--panel);
+      padding: 28px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 40px var(--shadow);
+      z-index: 1000;
+      width: 90%;
+      max-width: 460px;
+      opacity: 0;
+      animation: modalPop 0.3s ease-out forwards;
+      transition: var(--transition);
+    }
+    @keyframes modalPop {
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .modal-content {
+      margin-bottom: 24px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    /* 拖曳時效果 */
+    [data-dragging="true"] {
+      opacity: 0.8;
+      transform: rotate(4deg) scale(1.03);
+      box-shadow: 0 20px 40px var(--shadow);
+      z-index: 1000;
+    }
+
+    /* 脈衝動畫 */
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(77,163,255,0.4); }
+      70% { box-shadow: 0 0 0 10px rgba(77,163,255,0); }
+      100% { box-shadow: 0 0 0 0 rgba(77,163,255,0); }
+    }
+    .pulse { animation: pulse 1.5s ease-out; }
+
+    footer { padding: 16px; text-align: center; color: var(--muted); transition: var(--transition); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>急救調派系統｜First-Aid Dispatch</h1>
+      <div class="sub">清晰、可審核、可攜式的調派與記錄</div>
+    </div>
+
+    <div class="toolbar">
+      <button id="themeToggle" class="theme-toggle" title="切換主題">🌙</button>
+      <button id="saveStaffBtn" class="btn btn-success">⬇️ 下載人員資料（JSON）</button>
+      <button id="exportPdfBtn" class="btn btn-success">⬇️ 下載事件記錄（PDF）</button>
+      <label class="btn btn-ghost" for="loadInput">⬆️ 上傳資料（JSON）</label>
+      <input id="loadInput" type="file" accept="application/json" hidden />
+    </div>
+
+    <div>
+      <button class="btn btn-danger">⎋ 安全登出</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="section" aria-labelledby="incidentsTitle">
+      <header>
+        <div class="section-title" id="incidentsTitle">事件｜Incidents</div>
+        <div class="toolbar">
+          <input id="incidentSearch" type="text" placeholder="搜尋事件…" />
+          <button id="addIncident" class="btn btn-primary">＋ 新增事件</button>
+        </div>
+      </header>
+      <div class="section-body">
+        <div id="incidentsList" class="list"></div>
+        <div id="incidentsEmpty" class="empty" hidden>目前沒有事件</div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="staffTitle">
+      <header>
+        <div class="section-title" id="staffTitle">人員｜Staff</div>
+        <div class="toolbar">
+          <input id="staffSearch" type="text" placeholder="搜尋人員…" />
+          <button id="addStaff" class="btn btn-primary">＋ 新增人員</button>
+        </div>
+      </header>
+      <div class="section-body">
+        <div id="staffList" class="list"></div>
+        <div id="staffEmpty" class="empty" hidden>目前沒有登錄人員</div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="assignTitle">
+      <header>
+        <div class="section-title" id="assignTitle">指派隊伍｜Team Assignment</div>
+      </header>
+      <div class="section-body">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label><strong>事件</strong></label>
+            <select id="assignIncident"></select>
+          </div>
+          <div>
+            <label><strong>隊伍</strong></label>
+            <select id="assignTeam"></select>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label><strong>統一角色（整隊適用）</strong></label>
+          <select id="assignTeamRole" hidden>
+            <option value="First Aider">🩹 First Aider</option>
+            <option value="Support">🤝 Support</option>
+            <option value="Transport">🚑 Transport</option>
+          </select>
+        </div>
+        <div id="assignStaffContainer" class="assign-staff-list" hidden></div>
+        <div style="margin-top:8px;">
+          <label><strong>備註</strong></label>
+          <input id="assignNotes" type="text" placeholder="指派備註（可選）" />
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px;">
+          <button id="assignBtn" class="btn btn-primary">✔ 指派</button>
+          <button id="clearAssign" class="btn btn-ghost">↺ 清除</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>© First-Aid Dispatch — 雙語、可審核、可攜式設計</footer>
+
+  <script>
+    const state = { incidents: [], staff: [], assignments: [], theme: 'dark', seq: 0 };
+    const lsKey = 'firstAidDispatch_Final';
+
+    const seniorityOptions = ['SFA', 'YFAP', 'YBFA', 'N/A'];
+
+    function uid() { return 'id_' + (++state.seq) + '_' + Math.random().toString(36).slice(2,8); }
+
+    function saveLocal() { localStorage.setItem(lsKey, JSON.stringify(state)); }
+
+    function loadLocal() {
+      const raw = localStorage.getItem(lsKey);
+      if (raw) {
+        try {
+          const obj = JSON.parse(raw);
+          Object.assign(state, obj);
+          state.incidents.forEach(i => {
+            if (i.completed === undefined) i.completed = false;
+            if (!i.createdAt) i.createdAt = new Date().toLocaleString();
+          });
+          state.staff.forEach(s => {
+            if (!seniorityOptions.includes(s.seniority)) s.seniority = 'N/A';
+          });
+        } catch (e) { console.warn(e); }
+      } else {
+        seedDemoData();
+      }
+    }
+
+    function seedDemoData() {
+      const now = new Date().toLocaleString();
+      state.incidents.push(
+        { id: uid(), title: 'Gym ankle sprain', location: 'Hall A', priority: 'Medium', notes: 'Icing required', assignments: [], completed: false, createdAt: now },
+        { id: uid(), title: 'Field heat exhaustion', location: 'Outdoor pitch', priority: 'High', notes: 'Hydration station', assignments: [], completed: false, createdAt: now }
+      );
+      state.staff.push(
+        { id: uid(), name: 'Lee Wai', seniority: 'SFA', team: 'A隊', status: 'Available' },
+        { id: uid(), name: 'Chan Mei', seniority: 'YFAP', team: 'A隊', status: 'Available' },
+        { id: uid(), name: 'Ng Ho', seniority: 'YBFA', team: 'B隊', status: 'Available' },
+        { id: uid(), name: 'Wong Kai', seniority: 'N/A', team: 'B隊', status: 'Available' }
+      );
+    }
+
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      themeToggle.textContent = state.theme === 'dark' ? '🌙' : '☀️';
+      saveLocal();
+    });
+
+    const incidentsList = document.getElementById('incidentsList');
+    const staffList = document.getElementById('staffList');
+
+    function render() {
+      renderIncidentOptions();
+      renderTeamOptions();
+      renderIncidents();
+      renderStaff();
+    }
+
+    function renderIncidentOptions() {
+      const sel = document.getElementById('assignIncident');
+      sel.innerHTML = '<option value="">-- 選擇事件 --</option>';
+      state.incidents.filter(i => !i.completed).forEach(i => {
+        const opt = document.createElement('option');
+        opt.value = i.id;
+        opt.textContent = `${i.title}｜${i.location}｜${i.priority}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderTeamOptions() {
+      const sel = document.getElementById('assignTeam');
+      sel.innerHTML = '<option value="">-- 選擇隊伍 --</option>';
+      const teams = [...new Set(state.staff.map(s => s.team).filter(Boolean))];
+      teams.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getTeamClass(team) {
+      const n = (team || '').trim().toUpperCase();
+      if (n.includes('A')) return 'team-a';
+      if (n.includes('B')) return 'team-b';
+      if (n.includes('C')) return 'team-c';
+      return 'team-other';
+    }
+
+    function getRoleIcon(role) {
+      return role === 'First Aider' ? '🩹' : role === 'Support' ? '🤝' : '🚑';
+    }
+
+    function getRoleText(role) {
+      return role === 'First Aider' ? 'First Aider' : role === 'Support' ? 'Support' : 'Transport';
+    }
+
+    // 統一彈窗函數（你喜歡的樣式）
+    function openModal({ title = '', content = '', onConfirm = () => {}, confirmText = '確認', cancelText = '取消' }) {
+      const modal = document.createElement('div');
+      modal.className = 'modal';
+      modal.innerHTML = `
+        <div class="modal-title">${title}</div>
+        <div class="modal-content">${content}</div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="modalCancel">${cancelText}</button>
+          <button class="btn btn-primary" id="modalConfirm">${confirmText}</button>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+
+      modal.querySelector('#modalCancel').onclick = () => document.body.removeChild(modal);
+      modal.querySelector('#modalConfirm').onclick = () => {
+        onConfirm();
+        document.body.removeChild(modal);
+      };
+
+      // 點擊背景關閉
+      modal.addEventListener('click', e => {
+        if (e.target === modal) document.body.removeChild(modal);
+      });
+    }
+
+    // 新增事件
+    document.getElementById('addIncident').addEventListener('click', () => {
+      const content = `
+        <label style="display:block;margin-bottom:8px;"><strong>事件標題</strong></label>
+        <input type="text" id="newTitle" style="margin-bottom:12px;">
+        <label style="display:block;margin-bottom:8px;"><strong>地點</strong></label>
+        <input type="text" id="newLocation" style="margin-bottom:12px;">
+        <label style="display:block;margin-bottom:8px;"><strong>優先級</strong></label>
+        <select id="newPriority" style="margin-bottom:12px;">
+          <option value="Low">Low</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="High">High</option>
+        </select>
+        <label style="display:block;margin-bottom:8px;"><strong>備註</strong></label>
+        <input type="text" id="newNotes">
+      `;
+
+      openModal({
+        title: '新增事件',
+        content,
+        confirmText: '確認新增',
+        onConfirm: () => {
+          const title = document.getElementById('newTitle').value.trim();
+          if (!title) return alert('事件標題不能為空');
+          const location = document.getElementById('newLocation').value.trim();
+          const priority = document.getElementById('newPriority').value;
+          const notes = document.getElementById('newNotes').value.trim();
+
+          state.incidents.push({
+            id: uid(),
+            title,
+            location,
+            priority,
+            notes,
+            assignments: [],
+            completed: false,
+            createdAt: new Date().toLocaleString()
+          });
+          saveLocal(); render();
+        }
+      });
+    });
+
+    // 選擇隊伍後顯示人員勾選與統一角色
+    document.getElementById('assignTeam').addEventListener('change', () => {
+      const team = document.getElementById('assignTeam').value;
+      const container = document.getElementById('assignStaffContainer');
+      const roleSelect = document.getElementById('assignTeamRole');
+      container.innerHTML = '';
+      container.hidden = !team;
+      roleSelect.hidden = !team;
+
+      if (!team) return;
+
+      const availableStaff = state.staff.filter(s => s.team === team && (s.status === 'Available' || s.status === 'Assigned'));
+      if (availableStaff.length === 0) {
+        container.innerHTML = '<div class="empty">此隊伍無可用人員</div>';
+        return;
+      }
+
+      availableStaff.forEach((s, index) => {
+        const row = document.createElement('div');
+        row.className = 'assign-staff-row';
+        row.style.animationDelay = `${index * 0.05}s`;
+        row.innerHTML = `
+          <input type="checkbox" data-staffid="${s.id}" checked>
+          <span>${s.name}</span>
+        `;
+        container.appendChild(row);
+      });
+    });
+
+    // 指派
+    document.getElementById('assignBtn').addEventListener('click', () => {
+      const incidentId = document.getElementById('assignIncident').value;
+      const team = document.getElementById('assignTeam').value;
+      const role = document.getElementById('assignTeamRole').value;
+      const notes = document.getElementById('assignNotes').value.trim();
+
+      if (!incidentId || !team || !role) return alert('請選擇事件、隊伍與角色');
+
+      const incident = state.incidents.find(i => i.id === incidentId);
+      if (incident.completed) return alert('已完成事件無法指派');
+
+      const checkboxes = document.querySelectorAll('#assignStaffContainer input[type="checkbox"]:checked');
+      if (checkboxes.length === 0) return alert('請至少選擇一人');
+
+      const members = [];
+      checkboxes.forEach(cb => {
+        const staffId = cb.dataset.staffid;
+        members.push({ staffId, role });
+        const staff = state.staff.find(s => s.id === staffId);
+        if (staff) staff.status = 'Assigned';
+      });
+
+      const assignment = { id: uid(), incidentId, team, role, notes, ts: Date.now(), members };
+      state.assignments.push(assignment);
+      incident.assignments.push(assignment);
+
+      saveLocal(); render();
+      document.getElementById('assignNotes').value = '';
+      document.getElementById('assignTeam').value = '';
+      document.getElementById('assignStaffContainer').hidden = true;
+      document.getElementById('assignTeamRole').hidden = true;
+
+      // 成功指派後脈衝動畫
+      document.querySelector('.section[aria-labelledby="assignTitle"]').classList.add('pulse');
+      setTimeout(() => document.querySelector('.section[aria-labelledby="assignTitle"]').classList.remove('pulse'), 1500);
+    });
+
+    document.getElementById('clearAssign').addEventListener('click', () => {
+      document.getElementById('assignIncident').value = '';
+      document.getElementById('assignTeam').value = '';
+      document.getElementById('assignNotes').value = '';
+      document.getElementById('assignStaffContainer').hidden = true;
+      document.getElementById('assignTeamRole').hidden = true;
+    });
+
+    // 新增與編輯人員彈窗
+    function openStaffModal(isEdit = false, staffObj = null) {
+      const nameValue = isEdit ? staffObj.name : '';
+      const teamValue = isEdit ? staffObj.team : '';
+
+      const content = `
+        <label style="display:block;margin-bottom:8px;"><strong>名字</strong></label>
+        <input type="text" id="modalName" value="${nameValue}" style="margin-bottom:12px;">
+        <label style="display:block;margin-bottom:8px;"><strong>隊伍</strong></label>
+        <input type="text" id="modalTeam" value="${teamValue}" style="margin-bottom:12px;">
+        <p style="margin:0 0 8px;font-weight:bold;">選擇資歷</p>
+        <div class="radio-group">
+          ${seniorityOptions.map(opt => `
+            <div>
+              <input type="radio" name="modalSeniority" id="modal_${opt}" value="${opt}" ${isEdit && staffObj.seniority === opt ? 'checked' : (!isEdit && opt === 'N/A' ? 'checked' : '')}>
+              <label for="modal_${opt}">${opt}</label>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      openModal({
+        title: isEdit ? '編輯人員' : '新增人員',
+        content,
+        confirmText: isEdit ? '確認修改' : '確認新增',
+        onConfirm: () => {
+          const name = document.getElementById('modalName').value.trim();
+          if (!name) return alert('名字不能為空');
+          const team = document.getElementById('modalTeam').value.trim();
+          const selected = document.querySelector('input[name="modalSeniority"]:checked');
+          const seniority = selected ? selected.value : 'N/A';
+
+          if (isEdit) {
+            Object.assign(staffObj, { name, team, seniority });
+          } else {
+            state.staff.push({ id: uid(), name, seniority, team, status: 'Available' });
+          }
+          saveLocal(); render();
+        }
+      });
+    }
+
+    document.getElementById('addStaff').addEventListener('click', () => openStaffModal(false));
+
+    function renderIncidents() {
+      incidentsList.innerHTML = '';
+      const active = state.incidents.filter(i => !i.completed);
+      const completed = state.incidents.filter(i => i.completed);
+      const list = [...active, ...completed];
+
+      list.forEach((i, index) => {
+        const card = document.createElement('div');
+        card.className = 'card' + (i.completed ? ' completed' : '');
+        card.dataset.id = i.id;
+        card.draggable = true;
+        card.style.animationDelay = `${index * 0.05}s`;
+
+        card.innerHTML = `
+          <button class="drag-handle">≡</button>
+          <div class="card-header">
+            <div>
+              <strong>${i.title}</strong>
+              <div class="meta">
+                <span class="chip">📍 ${i.location}</span>
+                <span class="chip">⚑ ${i.completed ? 'Completed' : i.priority}</span>
+                <span class="chip">⏰ ${i.createdAt}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              ${!i.completed ? `<button class="btn btn-success" data-action="complete" data-id="${i.id}">🗸 完成</button>` : `<button class="btn btn-ghost" data-action="uncomplete" data-id="${i.id}">↺ 取消完成</button>`}
+              <button class="btn btn-ghost" data-action="edit" data-id="${i.id}">✎ 編輯</button>
+              <button class="btn btn-danger" data-action="delete" data-id="${i.id}">🗑 刪除</button>
+            </div>
+          </div>
+          <div>${i.notes || '<span style="color:var(--muted)">(無備註)</span>'}</div>
+          <div class="assignments">
+            ${i.assignments.length ? '' : '<div class="empty">尚未指派人員</div>'}
+          </div>
+        `;
+
+        const assignContainer = card.querySelector('.assignments');
+        i.assignments.forEach(a => {
+          const item = document.createElement('div');
+          item.className = 'assignment-item';
+          item.innerHTML = `
+            <div class="team-header">
+              <span class="chip ${getTeamClass(a.team)}">👥 ${a.team}</span>
+              <span>${getRoleIcon(a.role)} ${getRoleText(a.role)}</span>
+              指派時間｜${new Date(a.ts).toLocaleString()}
+              ${!i.completed ? `<button class="btn btn-ghost" data-action="unassign" data-aid="${a.id}">✖ 取消</button>` : ''}
+            </div>
+            ${a.notes ? `<div style="margin-bottom:8px;"><span class="chip">📝 ${a.notes}</span></div>` : ''}
+            <div class="member-list">
+              ${a.members.map(m => {
+                const s = state.staff.find(x => x.id === m.staffId);
+                return `<div>• <strong>${s?.name || '未知'}</strong></div>`;
+              }).join('')}
+            </div>
+          `;
+          assignContainer.appendChild(item);
+        });
+
+        setupDrag(card, 'incident');
+        incidentsList.appendChild(card);
+      });
+    }
+
+    // 事件卡片按鈕使用統一彈窗
+    incidentsList.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      e.stopPropagation();
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const incident = state.incidents.find(i => i.id === id);
+
+      if (action === 'complete') {
+        openModal({
+          title: '標記事件為已完成',
+          content: '<p>確定標記為已完成？<br>所有指派人員將恢復為「可用」狀態。</p>',
+          confirmText: '確認完成',
+          onConfirm: () => {
+            incident.completed = true;
+            const ids = new Set(incident.assignments.flatMap(a => a.members.map(m => m.staffId)));
+            state.staff.forEach(s => { if (ids.has(s.id)) s.status = 'Available'; });
+            saveLocal(); render();
+          }
+        });
+      } else if (action === 'uncomplete') {
+        openModal({
+          title: '取消事件完成狀態',
+          content: '<p>確定取消完成狀態？<br>事件將回到進行中。</p>',
+          confirmText: '確認取消',
+          onConfirm: () => {
+            incident.completed = false;
+            saveLocal(); render();
+          }
+        });
+      } else if (action === 'edit') {
+        const content = `
+          <label style="display:block;margin-bottom:8px;"><strong>事件標題</strong></label>
+          <input type="text" id="editTitle" value="${incident.title}" style="margin-bottom:12px;">
+          <label style="display:block;margin-bottom:8px;"><strong>地點</strong></label>
+          <input type="text" id="editLocation" value="${incident.location}" style="margin-bottom:12px;">
+          <label style="display:block;margin-bottom:8px;"><strong>優先級</strong></label>
+          <select id="editPriority" style="margin-bottom:12px;">
+            <option value="Low" ${incident.priority === 'Low' ? 'selected' : ''}>Low</option>
+            <option value="Medium" ${incident.priority === 'Medium' ? 'selected' : ''}>Medium</option>
+            <option value="High" ${incident.priority === 'High' ? 'selected' : ''}>High</option>
+          </select>
+          <label style="display:block;margin-bottom:8px;"><strong>備註</strong></label>
+          <input type="text" id="editNotes" value="${incident.notes || ''}">
+        `;
+
+        openModal({
+          title: '編輯事件',
+          content,
+          confirmText: '確認修改',
+          onConfirm: () => {
+            const title = document.getElementById('editTitle').value.trim();
+            if (!title) return alert('事件標題不能為空');
+            const location = document.getElementById('editLocation').value.trim();
+            const priority = document.getElementById('editPriority').value;
+            const notes = document.getElementById('editNotes').value.trim();
+            Object.assign(incident, { title, location, priority, notes });
+            saveLocal(); render();
+          }
+        });
+      } else if (action === 'delete') {
+        openModal({
+          title: '刪除事件',
+          content: '<p>確定刪除此事件？<br>所有相關指派記錄也將被移除。</p>',
+          confirmText: '確定刪除',
+          onConfirm: () => {
+            state.assignments = state.assignments.filter(a => a.incidentId !== id);
+            state.incidents = state.incidents.filter(x => x.id !== id);
+            saveLocal(); render();
+          }
+        });
+      } else if (action === 'unassign') {
+        const aid = btn.dataset.aid;
+        openModal({
+          title: '取消指派',
+          content: '<p>確定取消此隊伍指派？</p>',
+          confirmText: '確認取消',
+          onConfirm: () => {
+            incident.assignments = incident.assignments.filter(x => x.id !== aid);
+            state.assignments = state.assignments.filter(x => x.id !== aid);
+            saveLocal(); render();
+          }
+        });
+      }
+    });
+
+    function renderStaff() {
+      staffList.innerHTML = '';
+      state.staff.forEach((s, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.id = s.id;
+        card.draggable = true;
+        card.style.animationDelay = `${index * 0.05}s`;
+
+        const displaySeniority = s.seniority === 'N/A' ? '—' : s.seniority;
+
+        card.innerHTML = `
+          <button class="drag-handle">≡</button>
+          <div class="card-header">
+            <div>
+              <strong>${s.name}</strong>
+              <div class="meta">
+                <span class="chip ${getTeamClass(s.team)}">👥 ${s.team || '無隊'}</span>
+                <span class="chip">📜 ${displaySeniority}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ghost" data-action="edit-staff" data-id="${s.id}">✎ 編輯</button>
+              <button class="btn btn-danger" data-action="delete-staff" data-id="${s.id}">🗑 刪除</button>
+            </div>
+          </div>
+          <div>
+            <label><strong>狀態｜Status</strong></label>
+            <select data-status="${s.id}">
+              <option value="Available" ${s.status==='Available'?'selected':''}>可用｜Available</option>
+              <option value="Assigned" ${s.status==='Assigned'?'selected':''}>已指派｜Assigned</option>
+              <option value="On Break" ${s.status==='On Break'?'selected':''}>休息中｜On Break</option>
+              <option value="Off Duty" ${s.status==='Off Duty'?'selected':''}>下班｜Off Duty</option>
+            </select>
+          </div>
+        `;
+
+        card.querySelector(`[data-status]`).addEventListener('change', e => {
+          s.status = e.target.value;
+          saveLocal(); render();
+        });
+
+        setupDrag(card, 'staff');
+        staffList.appendChild(card);
+      });
+
+      staffList.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const staff = state.staff.find(x => x.id === id);
+
+        if (action === 'edit-staff') {
+          openStaffModal(true, staff);
+        } else if (action === 'delete-staff') {
+          openModal({
+            title: '刪除人員',
+            content: `<p>確定刪除人員「${staff.name}」？</p>`,
+            confirmText: '確定刪除',
+            onConfirm: () => {
+              state.staff = state.staff.filter(x => x.id !== id);
+              saveLocal(); render();
+            }
+          });
+        }
+      });
+    }
+
+    function setupDrag(card, type) {
+      card.addEventListener('dragstart', e => {
+        card.dataset.dragging = 'true';
+        e.dataTransfer.setData('text', card.dataset.id);
+      });
+      card.addEventListener('dragend', () => card.dataset.dragging = 'false');
+
+      const container = type === 'incident' ? incidentsList : staffList;
+      container.addEventListener('dragover', e => {
+        e.preventDefault();
+        const dragging = container.querySelector('[data-dragging="true"]');
+        if (!dragging) return;
+        const after = [...container.children].find(child => e.clientY < child.getBoundingClientRect().top + child.offsetHeight / 2);
+        if (after) container.insertBefore(dragging, after);
+        else container.appendChild(dragging);
+      });
+      container.addEventListener('drop', () => {
+        const order = [...container.children].map(c => c.dataset.id);
+        if (type === 'incident') state.incidents.sort((a,b) => order.indexOf(a.id) - order.indexOf(b.id));
+        else state.staff.sort((a,b) => order.indexOf(a.id) - order.indexOf(b.id));
+        saveLocal();
+      });
+    }
+
+    // 下載與上傳
+    document.getElementById('saveStaffBtn').addEventListener('click', () => {
+      const data = { staff: state.staff, exportedAt: new Date().toLocaleString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `staff-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('exportPdfBtn').addEventListener('click', () => {
+      const win = window.open('', '_blank');
+      let html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>急救事件記錄</title>
+      <style>
+        body { font-family: "PingFang TC", sans-serif; padding: 40px; line-height: 1.6; }
+        h1 { text-align: center; font-size: 24pt; }
+        .incident { page-break-inside: avoid; margin-bottom: 40px; border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
+        .title { font-size: 18pt; font-weight: bold; }
+        .meta { display: flex; flex-wrap: wrap; gap: 15px; margin: 15px 0; }
+        .chip { padding: 5px 10px; border: 1px solid #999; border-radius: 20px; background: #f5f5f5; }
+        .assignments { margin-top: 20px; border-top: 1px dashed #999; padding-top: 15px; }
+        .team-header { font-weight: bold; font-size: 14pt; }
+        .members { margin-left: 20px; margin-top: 8px; }
+      </style></head><body>
+      <h1>急救事件記錄｜First-Aid Incident Report</h1>
+      <p style="text-align:center;">匯出時間：${new Date().toLocaleString()}</p>`;
+
+      state.incidents.forEach(inc => {
+        html += `<div class="incident">
+          <div class="title">${inc.title} ${inc.completed ? '（已完成）' : ''}</div>
+          <div class="meta">
+            <span class="chip">📍 ${inc.location}</span>
+            <span class="chip">優先：${inc.priority}</span>
+            <span class="chip">⏰ 建立：${inc.createdAt}</span>
+          </div>
+          ${inc.notes ? `<div><strong>備註：</strong>${inc.notes}</div>` : ''}
+          <div class="assignments">
+            ${inc.assignments.length ? inc.assignments.map(a => `
+              <div>
+                <div class="team-header">👥 ${a.team} — ${getRoleIcon(a.role)} ${getRoleText(a.role)} — 指派時間：${new Date(a.ts).toLocaleString()}</div>
+                ${a.notes ? `<div><strong>備註：</strong>${a.notes}</div>` : ''}
+                <div class="members">
+                  ${a.members.map(m => {
+                    const s = state.staff.find(x => x.id === m.staffId);
+                    return `<div>• <strong>${s?.name || '未知'}</strong></div>`;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('') : '<div>尚未指派</div>'}
+          </div>
+        </div>`;
+      });
+
+      html += `</body></html>`;
+      win.document.write(html);
+      win.document.close();
+      setTimeout(() => win.print(), 500);
+    });
+
+    document.getElementById('loadInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const obj = JSON.parse(reader.result);
+          Object.assign(state, obj);
+          saveLocal(); render();
+        } catch { alert('載入失敗'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    loadLocal();
+    document.documentElement.setAttribute('data-theme', state.theme);
+    themeToggle.textContent = state.theme === 'dark' ? '🌙' : '☀️';
+    render();
+  </script>
+</body>
+</html>
